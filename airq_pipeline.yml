@@ -1,0 +1,57 @@
+resources:
+  jobs:
+    airq_pipeline:
+      name: airq_pipeline
+      tasks:
+        - task_key: ingest
+          notebook_task:
+            notebook_path: /Workspace/Users/m4okhi@inf.elte.hu/airq_project/notebooks/01_ingest
+            source: WORKSPACE
+          max_retries: 2
+          min_retry_interval_millis: 120000
+          disable_auto_optimization: false
+        - task_key: stage
+          depends_on:
+            - task_key: ingest
+          notebook_task:
+            notebook_path: /Workspace/Users/m4okhi@inf.elte.hu/airq_project/notebooks/02_stage
+            source: WORKSPACE
+          min_retry_interval_millis: 900000
+          disable_auto_optimization: true
+        - task_key: reference
+          depends_on:
+            - task_key: stage
+          notebook_task:
+            notebook_path: /Workspace/Users/m4okhi@inf.elte.hu/airq_project/notebooks/03_reference
+            source: WORKSPACE
+          min_retry_interval_millis: 900000
+          disable_auto_optimization: true
+        - task_key: curate
+          depends_on:
+            - task_key: reference
+          notebook_task:
+            notebook_path: /Workspace/Users/m4okhi@inf.elte.hu/airq_project/notebooks/04_curate
+            source: WORKSPACE
+          min_retry_interval_millis: 900000
+          disable_auto_optimization: true
+        - task_key: audit
+          depends_on:
+            - task_key: curate
+          notebook_task:
+            notebook_path: /Workspace/Users/m4okhi@inf.elte.hu/airq_project/notebooks/05_audit
+            source: WORKSPACE
+          min_retry_interval_millis: 900000
+          disable_auto_optimization: true
+        - task_key: publish
+          depends_on:
+            - task_key: audit
+          notebook_task:
+            notebook_path: /Workspace/Users/m4okhi@inf.elte.hu/airq_project/notebooks/06_publish
+            source: WORKSPACE
+          max_retries: 1
+          min_retry_interval_millis: 60000
+          disable_auto_optimization: false
+      queue:
+        enabled: true
+      performance_target: PERFORMANCE_OPTIMIZED
+      parent_path: /Workspace/Users/m4okhi@inf.elte.hu
