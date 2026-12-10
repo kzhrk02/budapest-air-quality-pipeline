@@ -2,10 +2,11 @@
 import uuid
 from datetime import datetime, timezone
 from pyspark.sql import functions as F
+from transforms import TZ, station_capture
 
 MONTHS = ["2025-01", "2025-02"]   # processing period, Budapest calendar months
 MIN_CAPTURE_PCT = 75              # EEA convention: data capture below 75% is not valid
-TZ = "Europe/Budapest"
+# TZ = "Europe/Budapest"
 
 no2 = (spark.table("workspace.airq.no2_staged")
        .withColumn("month_local", F.date_format(F.from_utc_timestamp("hour_utc", TZ), "yyyy-MM"))
@@ -16,19 +17,22 @@ stations = spark.table("workspace.airq.stations_ref")
 # COMMAND ----------
 
 # Every station that delivered anything (kept or rejected), times every month
-delivered = (spark.table("workspace.airq.no2_staged").select("station_code")
-    .union(spark.table("workspace.airq.no2_rejected")
-           .select(F.regexp_extract("Samplingpoint", r"SPO-(HU\d{4}[A-Z])_", 1).alias("station_code")))
-    .distinct())
-grid = delivered.crossJoin(spark.createDataFrame([(m,) for m in MONTHS], "month_local string"))
+# delivered = (spark.table("workspace.airq.no2_staged").select("station_code")
+#     .union(spark.table("workspace.airq.no2_rejected")
+#            .select(F.regexp_extract("Samplingpoint", r"SPO-(HU\d{4}[A-Z])_", 1).alias("station_code")))
+#     .distinct())
+# grid = delivered.crossJoin(spark.createDataFrame([(m,) for m in MONTHS], "month_local string"))
 
-valid = no2.groupBy("station_code", "month_local").agg(F.count("*").alias("valid_hours"))
-capture = (grid.join(valid, ["station_code", "month_local"], "left").fillna(0, ["valid_hours"])
-    .withColumn("hours_in_month",
-                F.dayofmonth(F.last_day(F.to_date(F.concat("month_local", F.lit("-01"))))) * 24)
-    .withColumn("capture_pct", F.round(100 * F.col("valid_hours") / F.col("hours_in_month"), 1))
-    .withColumn("included", F.col("capture_pct") >= MIN_CAPTURE_PCT)
-    .join(stations.select("station_code", "station_type"), "station_code", "left"))
+# valid = no2.groupBy("station_code", "month_local").agg(F.count("*").alias("valid_hours"))
+# capture = (grid.join(valid, ["station_code", "month_local"], "left").fillna(0, ["valid_hours"])
+#     .withColumn("hours_in_month",
+#                 F.dayofmonth(F.last_day(F.to_date(F.concat("month_local", F.lit("-01"))))) * 24)
+#     .withColumn("capture_pct", F.round(100 * F.col("valid_hours") / F.col("hours_in_month"), 1))
+#     .withColumn("included", F.col("capture_pct") >= MIN_CAPTURE_PCT)
+#     .join(stations.select("station_code", "station_type"), "station_code", "left"))
+capture = station_capture(spark.table("workspace.airq.no2_staged"),
+                          spark.table("workspace.airq.no2_rejected"),
+                          stations, MONTHS, MIN_CAPTURE_PCT)
 
 capture.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable("workspace.airq.station_capture")
 for r in capture.filter("NOT included").orderBy("station_code", "month_local").collect():

@@ -1,8 +1,9 @@
 # Databricks notebook source
 from pyspark.sql import functions as F, Window
+from transforms import flag_no2, to_staged_no2, flag_weather
 
 RAW = "/Volumes/workspace/airq/raw"
-EEA_UTC_OFFSET_HOURS = 1   # ASSUMPTION: EEA hourly timestamps are UTC+1 (checked in cell 6)
+# EEA_UTC_OFFSET_HOURS = 1   # ASSUMPTION: EEA hourly timestamps are UTC+1 (checked in cell 6)
 
 raw = (spark.read.parquet(f"{RAW}/eea_no2/")
        .withColumn("source_file", F.col("_metadata.file_path")))
@@ -19,31 +20,35 @@ display(raw.groupBy("Samplingpoint").agg(
 
 # COMMAND ----------
 
-# If the same station-hour arrives in two deliveries, the newest delivery wins
-latest_first = Window.partitionBy("Samplingpoint", "Start").orderBy(F.col("delivery").desc())
-deduped = raw.withColumn("copy_rank", F.row_number().over(latest_first))
-
-reject_reason = (
-    F.when(F.col("copy_rank") > 1, "duplicate: older delivery")
-     .when(F.col("Value").isNull() | (F.col("Value") == -9999), "missing value (-9999)")
-     .when(F.col("Validity") < 1, "not valid according to provider")
-     .when((F.col("Unit") != "ug.m-3") | (F.col("AggType") != "hour"), "unexpected unit or aggregation")
-     .when(F.col("Value") < 0, "negative concentration")
-     .when(F.col("Value") > 1000, "implausibly high value")
-)
-flagged = deduped.withColumn("reject_reason", reject_reason)   # NULL = passed every rule
+flagged = flag_no2(raw)
 display(flagged.groupBy("reject_reason").count().orderBy(F.desc("count")))
+
+# # If the same station-hour arrives in two deliveries, the newest delivery wins
+# latest_first = Window.partitionBy("Samplingpoint", "Start").orderBy(F.col("delivery").desc())
+# deduped = raw.withColumn("copy_rank", F.row_number().over(latest_first))
+
+# reject_reason = (
+#     F.when(F.col("copy_rank") > 1, "duplicate: older delivery")
+#      .when(F.col("Value").isNull() | (F.col("Value") == -9999), "missing value (-9999)")
+#      .when(F.col("Validity") < 1, "not valid according to provider")
+#      .when((F.col("Unit") != "ug.m-3") | (F.col("AggType") != "hour"), "unexpected unit or aggregation")
+#      .when(F.col("Value") < 0, "negative concentration")
+#      .when(F.col("Value") > 1000, "implausibly high value")
+# )
+# flagged = deduped.withColumn("reject_reason", reject_reason)   # NULL = passed every rule
+# display(flagged.groupBy("reject_reason").count().orderBy(F.desc("count")))
 
 # COMMAND ----------
 
-staged = (flagged.filter("reject_reason IS NULL")
-          .select(
-              F.regexp_extract("Samplingpoint", r"SPO-(HU\d{4}[A-Z])_", 1).alias("station_code"),
-              F.col("Samplingpoint").alias("sampling_point"),
-              F.expr(f"Start - INTERVAL {EEA_UTC_OFFSET_HOURS} HOURS").alias("hour_utc"),
-              F.col("Value").cast("double").alias("no2_ugm3"),
-              F.col("Validity").alias("validity"),
-              "delivery", "source_file"))
+# staged = (flagged.filter("reject_reason IS NULL")
+#           .select(
+#               F.regexp_extract("Samplingpoint", r"SPO-(HU\d{4}[A-Z])_", 1).alias("station_code"),
+#               F.col("Samplingpoint").alias("sampling_point"),
+#               F.expr(f"Start - INTERVAL {EEA_UTC_OFFSET_HOURS} HOURS").alias("hour_utc"),
+#               F.col("Value").cast("double").alias("no2_ugm3"),
+#               F.col("Validity").alias("validity"),
+#               "delivery", "source_file"))
+staged = to_staged_no2(flagged)
 rejected = flagged.filter("reject_reason IS NOT NULL").drop("copy_rank")
 
 (staged.write.mode("overwrite").option("overwriteSchema", "true")
@@ -93,18 +98,19 @@ display(weather_rows.limit(5))
 
 # COMMAND ----------
 
-latest_first = Window.partitionBy("hour_utc").orderBy(F.col("landed_at").desc())
-w_flagged = (weather_rows
-    .withColumn("copy_rank", F.row_number().over(latest_first))
-    .withColumn("reject_reason",
-        F.when(F.col("copy_rank") > 1, "duplicate: older delivery")
-         .when(F.col("timezone") != "GMT", "not in GMT")
-         .when(F.col("hour_utc").isNull(), "unparseable time")
-         .when(F.col("temperature_c").isNull() | F.col("precipitation_mm").isNull()
-               | F.col("wind_speed_kmh").isNull(), "missing weather value")
-         .when(~F.col("temperature_c").between(-40, 45), "implausible temperature")
-         .when(F.col("precipitation_mm") < 0, "negative precipitation")
-         .when(F.col("wind_speed_kmh") < 0, "negative wind speed")))
+# latest_first = Window.partitionBy("hour_utc").orderBy(F.col("landed_at").desc())
+# w_flagged = (weather_rows
+#     .withColumn("copy_rank", F.row_number().over(latest_first))
+#     .withColumn("reject_reason",
+#         F.when(F.col("copy_rank") > 1, "duplicate: older delivery")
+#          .when(F.col("timezone") != "GMT", "not in GMT")
+#          .when(F.col("hour_utc").isNull(), "unparseable time")
+#          .when(F.col("temperature_c").isNull() | F.col("precipitation_mm").isNull()
+#                | F.col("wind_speed_kmh").isNull(), "missing weather value")
+#          .when(~F.col("temperature_c").between(-40, 45), "implausible temperature")
+#          .when(F.col("precipitation_mm") < 0, "negative precipitation")
+#          .when(F.col("wind_speed_kmh") < 0, "negative wind speed")))
+w_flagged = flag_weather(weather_rows)
 display(w_flagged.groupBy("reject_reason").count())
 
 # COMMAND ----------
