@@ -137,9 +137,9 @@ Retries are used only where a failure can be temporary and a rerun is harmless (
    spark.sql("CREATE VOLUME IF NOT EXISTS workspace.airq.raw")
    ```
 3. **Download and upload the EEA files.** In the [EEA download web app](https://eeadmz1-downloads-webapp.azurewebsites.net/) choose: country HU, city Budapest, pollutant NO2, dataset *Primary validated data (E1a)*, type *Hourly data*, format *Parquet files*.
-   - Download 01.01.2025 – 28.02.2025 and upload the Parquet files to `raw/eea_no2/delivery=2025-01-01_2025-02-27/`.
+   - Download 01.01.2025 – 28.02.2025 and upload the Parquet files to `raw/eea_no2/delivery=2025-01-01_2025-02-28/`.
    - Download 28.02.2025 – 01.03.2025 and upload them to `raw/eea_no2/delivery=2025-02-28_2025-02-28/`.
-   - The end date is exclusive, which is why two downloads are needed.
+   - The end date is exclusive, so the first download contains data only up to 27 February 23:00; the second download adds 28 February. Each folder is named after the dates that were requested.
 4. **Download and upload the station metadata.** From [Zenodo record 17085064](https://zenodo.org/records/17085064) download `EEA_stations_meta_table.parquet` and upload it to `raw/stations/source=zenodo/`.
 5. **Create the job.** In *Jobs & Pipelines → Create → Job*, add the seven notebook tasks from the table above, each depending on the previous one, with serverless compute and the listed retries. `airq_pipeline.yml` contains the full job definition for reference.
 

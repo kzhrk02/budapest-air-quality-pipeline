@@ -3,6 +3,12 @@ resources:
     airq_pipeline:
       name: airq_pipeline
       tasks:
+        - task_key: tests
+          notebook_task:
+            notebook_path: /Workspace/Users/m4okhi@inf.elte.hu/airq_project/notebooks/00_tests
+            source: WORKSPACE
+          min_retry_interval_millis: 900000
+          disable_auto_optimization: true
         - task_key: ingest
           depends_on:
             - task_key: tests
@@ -11,7 +17,7 @@ resources:
             source: WORKSPACE
           max_retries: 2
           min_retry_interval_millis: 120000
-          disable_auto_optimization: false
+          disable_auto_optimization: true
         - task_key: stage
           depends_on:
             - task_key: ingest
@@ -52,12 +58,6 @@ resources:
             source: WORKSPACE
           max_retries: 1
           min_retry_interval_millis: 60000
-          disable_auto_optimization: false
-        - task_key: tests
-          notebook_task:
-            notebook_path: /Workspace/Users/m4okhi@inf.elte.hu/airq_project/notebooks/00_tests
-            source: WORKSPACE
-          min_retry_interval_millis: 900000
           disable_auto_optimization: true
       queue:
         enabled: true
