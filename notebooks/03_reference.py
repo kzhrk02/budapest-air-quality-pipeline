@@ -46,18 +46,3 @@ if problems:
 (stations.write.mode("overwrite").option("overwriteSchema", "true")
          .saveAsTable("workspace.airq.stations_ref"))
 print(f"REFERENCE CHECK OK: all {no2_codes.count()} NO2 stations have exactly one known type")
-
-# COMMAND ----------
-
-no2 = (spark.table("workspace.airq.no2_staged")
-       .withColumn("month_local", F.date_format(F.from_utc_timestamp("hour_utc", "Europe/Budapest"), "yyyy-MM")))
-capture = (no2.groupBy("station_code", "month_local").agg(F.count("*").alias("valid_hours"))
-    .withColumn("hours_in_month",
-                F.dayofmonth(F.last_day(F.to_date(F.concat("month_local", F.lit("-01"))))) * 24)
-    .withColumn("capture_pct", F.round(100 * F.col("valid_hours") / F.col("hours_in_month"), 1))
-    .join(spark.table("workspace.airq.stations_ref").select("station_code", "station_type"), "station_code")
-    .orderBy("station_type", "station_code", "month_local"))
-display(capture)
-
-# COMMAND ----------
-

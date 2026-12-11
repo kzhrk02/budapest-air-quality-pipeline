@@ -52,7 +52,6 @@ def test_capture_shows_a_month_without_data():
 
 CURATED_SCHEMA = ("hour_utc timestamp, hour_local timestamp, station_type string, avg_no2_ugm3 double, "
                   "temperature_c double, precipitation_mm double, wind_speed_kmh double")
-# CAPTURE = None
 
 
 def test_quality_checks_find_problems():
@@ -75,10 +74,3 @@ for test in [test_flag_no2_rules, test_staged_no2_is_utc_with_station_code,
     test()
     print(f"PASSED: {test.__name__}")
 print("ALL TESTS PASSED")
-
-# COMMAND ----------
-
-
-
-# COMMAND ----------
-

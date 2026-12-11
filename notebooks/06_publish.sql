@@ -22,6 +22,3 @@ INSERT OVERWRITE workspace.airq.hourly_no2_weather
 SELECT hour_utc, hour_local, date_local, hour_of_day, is_weekend, station_type,
        avg_no2_ugm3, n_stations, stations, temperature_c, precipitation_mm, wind_speed_kmh, humidity_pct
 FROM workspace.airq.hourly_no2_weather_candidate;
-
--- COMMAND ----------
-

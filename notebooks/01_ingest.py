@@ -34,6 +34,7 @@ def land_weather(start, end):
 
 
 land_weather("2025-01-01", "2025-02-28")
+land_weather("2024-12-31", "2024-12-31")
 
 # COMMAND ----------
 
@@ -56,10 +57,3 @@ display(no2.groupBy("Samplingpoint").agg(
     F.min("Value").alias("min_value"), F.max("Value").alias("max_value")))
 display(no2.groupBy("Validity", "Verification").count().orderBy("Validity"))
 display(no2.orderBy("Samplingpoint", "Start").limit(5))
-
-# COMMAND ----------
-
-land_weather("2024-12-31", "2024-12-31")
-
-# COMMAND ----------
-

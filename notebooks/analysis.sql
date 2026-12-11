@@ -53,6 +53,3 @@ SELECT run_id,
 FROM workspace.airq.quality_log
 GROUP BY run_id
 ORDER BY checked_at;
-
--- COMMAND ----------
-

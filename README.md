@@ -93,8 +93,8 @@ notebooks/
   03_reference.py          station reference table + consistency checks
   04_curate.py             station capture, hourly join, candidate table
   05_audit.py              quality gate, writes quality_log
-  06_publish.py            replaces the data product from the candidate
-  analysis.py              example analysis queries and run summary (not part of the job)
+  06_publish.sql           replaces the data product from the candidate (SQL notebook)
+  analysis.sql             example analysis queries and run summary (SQL notebook, not part of the job)
 ```
 
 ---
